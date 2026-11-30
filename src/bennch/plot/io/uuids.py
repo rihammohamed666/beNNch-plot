@@ -19,6 +19,7 @@ def import_uuids(text: str) -> UuidSet:
     """
     return UuidSet(frozenset(UUID(match.group()) for match in uuid_re.finditer(text)))
 
+
 def export_uuids(uset: UuidSet) -> str:
     """
     Serialize a UUID set as one UUID per line.
