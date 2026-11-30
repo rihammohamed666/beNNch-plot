@@ -20,7 +20,7 @@ from bennch.plot.models import SetCache, UuidSet
 from bennch.plot.view import rich_view
 from bennch.plot.view.doc_plot import ScalingPlot
 from bennch.plot.view.models import ModelType
-from bennch.plot.view.plot_classes import ThreadScalingPlot
+from bennch.plot.view.plot_classes import SCALING_PLOT_CLASSES, ThreadScalingPlot, detect_scaling_plot
 
 # import matplotlib.transforms as mtransforms
 
@@ -35,6 +35,7 @@ def cli(ctx, debug: list[str] | None = None):
     "BeNNch-plot based plotting functions."
     if sys.stdout.isatty():
         log.setLevel(logging.INFO)
+        logging.getLogger("bennch.plot.view.plot_classes").setLevel(logging.INFO)
     if debug is not None:
         for modulename in debug:
             log.info("increasing debugging level on %s", modulename)
@@ -350,4 +351,31 @@ def cli_thread_scaling_plot() -> None:
     log.info("Call plot function…")
     tplot.plot(values, config.current_set.setid)
 
+    return values
+
+
+@cli.command("scaling-auto")
+def cli_auto_scaling_plot():
+    "Detect thread, task or node scaling from the current set and plot it."
+    config = load_config()
+    uset = UuidSet(frozenset(SetCache().load(config.current_set.setid)))
+
+    # 1. Fetch only the layout variables.
+    probe_vars = [cls.x_variable for cls in SCALING_PLOT_CLASSES if cls.x_variable in config.vars]
+    missing = [cls.x_variable for cls in SCALING_PLOT_CLASSES if cls.x_variable not in config.vars]
+    if missing:
+        log.warning("not in config.vars, cannot detect scaling over: %s", ", ".join(missing))
+    log.info("Probing layout variables %s…", probe_vars)
+    probe = get_variables(uset, probe_vars, config, optional=probe_vars)
+
+    # 2. Decide which plot fits the data.
+    plot_cls = detect_scaling_plot(probe)
+    plot = plot_cls()
+
+    # 3. Fetch the remaining variables and merge.
+    remaining = [v for v in plot.required_variables if v not in probe_vars]
+    rest = get_variables(uset, remaining, config, optional=plot.detailed_timer_variables)
+    values = {uuid: {**probe[uuid], **rest[uuid]} for uuid in uset}
+
+    plot.plot(values, config.current_set.setid)
     return values

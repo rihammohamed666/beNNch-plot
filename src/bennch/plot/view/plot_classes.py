@@ -8,24 +8,15 @@ from matplotlib import gridspec
 log = logging.getLogger(__name__)
 
 
-class ThreadScalingPlot:
-    """Scaling plot with number of threads on the x-axis."""
+class BaseScalingPlot:
+    """Shared scaling plot logic."""
 
-    x_variable = "local_num_threads"
+    name = "scaling_plot"  # output filename without extension
+    x_variable = ""
+    x_label = ""
+    x_short = ""  # used in the reference-line legend
+    required_variables: list[str] = []
 
-    required_variables = [
-        "local_num_threads",
-        "py_time_create",
-        "py_time_connect",
-        "time_simulate",
-        "model_time_sim",
-        "time_update",
-        "time_collocate_spike_data",
-        "time_communicate_spike_data",
-        "time_deliver_spike_data",
-        "time_omp_synchronization_simulation",
-        "time_mpi_synchronization",
-    ]
     # detailed timers.
     detailed_timer_variables = [
         "time_update",
@@ -42,12 +33,12 @@ class ThreadScalingPlot:
             values.get(variable) is not None for values in data.values() for variable in self.detailed_timer_variables
         )
 
-    def aggregate_by_threads(self, data):
-        """Aggregate by number of threads and take averages."""
-        log.info("aggregate by thread...")
+    def aggregate(self, data):
+        """Aggregate by the x-axis variable and take averages."""
+        log.info("aggregate by %s...", self.x_variable)
         grouped: dict[int, list[dict[str, float | None]]] = {}
         for run in data.values():
-            threads = int(run["local_num_threads"])
+            threads = int(run[self.x_variable])
             if threads not in grouped:
                 grouped[threads] = []
             grouped[threads].append(run)
@@ -167,7 +158,7 @@ class ThreadScalingPlot:
                 color="gray",
                 linestyle="-",
                 linewidth=1,
-                label=r"#threads$^{-1}$",
+                label=rf"{self.x_short}$^{{-1}}$",
             )
 
         ax.set_yscale("log")
@@ -204,8 +195,8 @@ class ThreadScalingPlot:
 
     def plot(self, data, set_id):
         """Execute the plot using other functions."""
-        log.info("Plot ThreadScalingPlot...")
-        data = self.aggregate_by_threads(data)
+        log.info("Plot %s...", type(self).__name__)
+        data = self.aggregate(data)
         detailed_timers = self.has_detailed_timers(data)
         data = self.compute_derived_quantities(data, detailed_timers)
 
@@ -230,7 +221,7 @@ class ThreadScalingPlot:
 
         ax1.set_ylabel("Wall time [s]")
         ax2.set_ylabel("Real-time factor")
-        ax1.set_xlabel("Number of Threads")
+        ax1.set_xlabel(self.x_label)
 
         if detailed_timers:
             # The phase fractions panel only exists with detailed timers;
@@ -241,7 +232,7 @@ class ThreadScalingPlot:
             self.plot_fractions(ax3, data)
 
             ax3.set_ylabel("Relative wall time [%]")
-            ax3.set_xlabel("Number of Threads")
+            ax3.set_xlabel(self.x_label)
 
         for ax in axes:
             ax.set_xscale("log", base=2)
@@ -256,18 +247,45 @@ class ThreadScalingPlot:
             ha="right",
             fontsize=8,
         )
-        fig.savefig("thread_scaling_plot.png", dpi=300, bbox_inches="tight")
+        fig.savefig(f"{self.name}.png", dpi=300, bbox_inches="tight")
         return fig
 
 
-class TaskScalingPlot:  # pylint: disable=too-few-public-methods
+class ThreadScalingPlot(BaseScalingPlot):
+    """Scaling plot with number of threads on the x-axis."""
+
+    name = "thread_scaling_plot"
+    x_variable = "local_num_threads"
+    x_label = "Number of Threads"
+    x_short = "#threads"
+
+    required_variables = [
+        "local_num_threads",
+        "threads_per_task",
+        "py_time_create",
+        "py_time_connect",
+        "time_simulate",
+        "model_time_sim",
+        "time_update",
+        "time_collocate_spike_data",
+        "time_communicate_spike_data",
+        "time_deliver_spike_data",
+        "time_omp_synchronization_simulation",
+        "time_mpi_synchronization",
+    ]
+
+
+class TaskScalingPlot(BaseScalingPlot):
     """Scaling plot with number of MPI tasks on the x-axis."""
 
+    name = "task_scaling_plot"
     x_variable = "tasks_per_node"
+    x_label = "Number of MPI tasks per node"
+    x_short = "#tasks"
 
     required_variables = [
+        "local_num_threads",
         "threads_per_task",
-        "tasks_per_node",
         "num_nodes",
         "model_time_sim",
         "time_simulate",
@@ -282,12 +300,15 @@ class TaskScalingPlot:  # pylint: disable=too-few-public-methods
     ]
 
 
-class NodeScalingPlot:  # pylint: disable=too-few-public-methods
+class NodeScalingPlot(BaseScalingPlot):
     """Scaling plot with number of nodes on the x-axis."""
 
+    name = "node_scaling_plot"
     x_variable = "num_nodes"
+    x_label = "Number of Nodes"
+    x_short = "#nodes"
     required_variables = [
-        "threads_per_task",
+        "local_num_threads",
         "tasks_per_node",
         "num_nodes",
         "model_time_sim",
@@ -301,3 +322,37 @@ class NodeScalingPlot:  # pylint: disable=too-few-public-methods
         "time_omp_synchronization_simulation",
         "time_mpi_synchronization",
     ]
+
+
+SCALING_PLOT_CLASSES: tuple[type[BaseScalingPlot], ...] = (
+    NodeScalingPlot,
+    TaskScalingPlot,
+    ThreadScalingPlot,
+)
+
+
+def detect_scaling_plot(probe):
+    """Pick the plot class whose x-axis variable varies across the runs.
+
+    ``probe`` maps each UUID to the values of the x-axis variables of the
+    classes in ``SCALING_PLOT_CLASSES``.
+    """
+    distinct = {
+        cls.x_variable: {run.get(cls.x_variable) for run in probe.values()} - {None} for cls in SCALING_PLOT_CLASSES
+    }
+    for variable, values in distinct.items():
+        log.info("%s takes values %s", variable, sorted(values))
+
+    varying = [cls for cls in SCALING_PLOT_CLASSES if len(distinct[cls.x_variable]) > 1]
+    if not varying:
+        raise ValueError(
+            "None of " + ", ".join(distinct) + " varies across the runs in this set, so there is nothing to scale over."
+        )
+    if len(varying) > 1:
+        log.warning(
+            "Several layout variables vary (%s); choosing %s by priority nodes > tasks > threads.",
+            ", ".join(cls.x_variable for cls in varying),
+            varying[0].__name__,
+        )
+    log.info("Detected %s", varying[0].__name__)
+    return varying[0]
