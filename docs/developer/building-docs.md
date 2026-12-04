@@ -32,11 +32,11 @@ Alice -> Bob : hello
 ````
 
 They are rendered while the documentation is built; rendered images are not stored in the repository.
-By default the local `plantuml` command is used, which requires Java and PlantUML, for example on
-Debian/Ubuntu:
+By default the local `plantuml` command is used, which requires Java, PlantUML and Graphviz (for the diagram
+layout), for example on Debian/Ubuntu:
 
 ```shell
-sudo apt install plantuml
+sudo apt install plantuml graphviz
 ```
 
 Two environment variables change the renderer:
@@ -56,6 +56,22 @@ PLANTUML_SERVER=https://www.plantuml.com/plantuml make -C docs html
 With `PLANTUML_SERVER` the diagram sources are sent to that server. Use a self-hosted server if the
 diagrams must not leave your network.
 :::
+
+## Continuous integration
+
+The GitHub Actions workflow `.github/workflows/docs.yml` builds the documentation on pull requests, on pushes to
+the configured branch and on manual runs. It renders the diagrams with a pinned PlantUML release (set in `PLANTUML_VERSION`)
+using Java and Graphviz on the runner, so no diagram source leaves the runner.
+
+Sphinx warnings are shown in the log but do not fail the job, with one exception: if a diagram cannot be rendered,
+the job fails. Each workflow run keeps two artifacts for 14 days:
+
+`docs-html`
+: The built HTML pages.
+
+`sphinx-logs`
+: The full build output (`build.log`) and the Sphinx warnings (`warnings.log`). It is uploaded even when the
+  build fails.
 
 ## Reference pages
 
