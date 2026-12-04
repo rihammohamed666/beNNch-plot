@@ -135,6 +135,8 @@ class Plot:
         """
         Fill area between curves.
 
+        Attributes
+        ----------
         axis : Matplotlib axes object
         fill_variables : list
             variables (e.g. timers) to be plotted as fill  between graph and

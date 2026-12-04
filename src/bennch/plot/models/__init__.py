@@ -176,7 +176,6 @@ class UuidSet(RootModel[frozenset[UUID]]):
         >>> ids = ids.add("c9d6a911-e27f-49b0-bdbf-68af3ede69be")
         >>> ids.key  # should be same as above
         '625b6ae2532cf6573be880cee5e05af8'
-
         """
         log.debug("String for key calculation: %s", self.model_dump_json().encode())
         return md5(self.model_dump_json().encode()).hexdigest()
