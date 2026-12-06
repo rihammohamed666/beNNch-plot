@@ -12,9 +12,10 @@ from uuid import UUID, uuid4
 import rich_click as click
 from rich.progress import track
 
-from bennch.plot.io.cache import Cache, SetCache, ValueCacheKey, cache_key
+from bennch.plot.io.cache import Cache, SetCache, cache_key
 from bennch.plot.io.config import Config, ConfigContext, load_config
 from bennch.plot.io.tarball import get_variable_value, get_variables, list_files
+from bennch.plot.io.tarball.models import ValueCacheKey
 from bennch.plot.io.uuids import export_uuid_set, import_uuid_set, import_uuids
 from bennch.plot.models import UuidSet
 from bennch.plot.view import rich_view

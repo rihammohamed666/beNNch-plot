@@ -5,14 +5,12 @@ import logging
 from hashlib import md5
 from pathlib import Path
 from typing import Any
-from uuid import UUID
 
 import git
 from pydantic import BaseModel
 
 from bennch.plot.config import XDG
 from bennch.plot.io import yaml
-from bennch.plot.io.config.models import VarConfig  # for ValueCacheKey
 from bennch.plot.models import UuidSet
 
 log = logging.getLogger(__name__)
@@ -27,19 +25,6 @@ def cache_key(obj: BaseModel) -> str:
     """
     log.debug("String for key calculation: %s", obj.model_dump_json().encode())
     return md5(obj.model_dump_json().encode()).hexdigest()
-
-
-class ValueCacheKey(BaseModel):
-    """
-    Model for generating cache keys.
-
-    Use this class to find the cached value for a given variable of a run. The
-    variable is defined by its config, the run by its UUID. Use the
-    ``cache_key()`` function on this object.
-    """
-
-    uuid: UUID
-    var: VarConfig
 
 
 CACHE_DESCRIPTION = """
@@ -159,7 +144,7 @@ class Cache:
         log.warning("No checks defined for %s consistency!", self._name)
         return True
 
-    def save(self, obj: type[BaseModel] | Any, key: str | type[BaseModel], overwrite: bool = False) -> str:
+    def save(self, obj: type[BaseModel] | Any, key: BaseModel | str, overwrite: bool = False) -> str:
         """
         Add given set to the storage.
 
@@ -196,12 +181,23 @@ class Cache:
                 outfile.write(self._serialize(obj))  # obj.model_dump_json())
         return handle
 
-    def load(self, handle: str) -> UuidSet:
+    def load(self, key: BaseModel | str) -> UuidSet:
         "Load a UuidSet from the cache."
+        if isinstance(key, BaseModel):
+            handle = cache_key(key)
+        elif isinstance(key, str):
+            handle = key
+        else:
+            raise ValueError(
+                f"Cannot load item in cache: invalid key type {type(key)}! Must be str or type[BaseModel]."
+            )
         filename = self._path_to(handle)
         log.debug("loading set from %s", filename)
-        with filename.open("r", encoding="utf8") as infile:
-            return self._validate(infile.read())  # UuidSet.model_validate(yaml.load(infile))
+        try:
+            with filename.open("r", encoding="utf8") as infile:
+                return self._validate(infile.read())  # UuidSet.model_validate(yaml.load(infile))
+        except FileNotFoundError as exc:
+            raise KeyError("No cached entry found for given key.") from exc
 
     def __contains__(self, handle: str) -> bool:
         "Check if the given handle points to a known set."
