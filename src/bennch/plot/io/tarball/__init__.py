@@ -32,7 +32,7 @@ def get_variable_value(uuid: UUID, var: VarConfig, source: SourceConfig, optiona
         "float": float,
         "strip": lambda s: s.strip(),
         "list[int]": lambda s: [int(x) for x in s.split()],
-        "list[float]": lambda s: [int(x) for x in s.split()],
+        "list[float]": lambda s: [float(x) for x in s.split()],
     }
     try:
         return casts[var.cast](value)
