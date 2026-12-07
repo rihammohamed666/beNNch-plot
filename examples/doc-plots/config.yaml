@@ -36,7 +36,8 @@ vars:
     cast: float
   model_time_sim:
     path: configuration.xml
-    parser: grep '<parameter name="model_time_sim"' | sed -n 's/.*>\([^<]*\)<.*/\1/p' | awk '{print $1/1000}'
+    parser: grep '<parameter name="model_time_sim"' | sed -n
+      's/.*>\([^<]*\)<.*/\1/p' | awk '{print $1/1000}'
     cast: float
   time_collocate_spike_data:
     path: 0*_bench/work/data/logfile_0

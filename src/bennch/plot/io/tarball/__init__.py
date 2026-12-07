@@ -34,6 +34,7 @@ def get_variable_value(uuid: UUID, var: VarConfig, source: SourceConfig, optiona
     value = check_output(cmd, encoding="utf8")
     if optional and not value.strip():
         log.debug("Optional variable at %s is empty for %s", var.path, uuid)
+        cache.save(None, key)
         return None
     casts: dict[str, Callable[[str], Any]] = {
         "str": lambda x: x,
@@ -47,6 +48,7 @@ def get_variable_value(uuid: UUID, var: VarConfig, source: SourceConfig, optiona
         value = casts[var.cast](value)
     except ValueError:
         print(f"FAILED: UUID={uuid}, value={value!r}, cast={var.cast}")
+        cache.save(None, key)
         raise
     cache.save(value, key)
     return value
