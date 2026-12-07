@@ -192,7 +192,7 @@ class Cache:
                 f"Cannot load item in cache: invalid key type {type(key)}! Must be str or type[BaseModel]."
             )
         filename = self._path_to(handle)
-        log.debug("loading set from %s", filename)
+        log.debug("loading %s from %s", self._name, filename)
         try:
             with filename.open("r", encoding="utf8") as infile:
                 return self._validate(infile.read())  # UuidSet.model_validate(yaml.load(infile))
