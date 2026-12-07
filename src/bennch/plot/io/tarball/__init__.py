@@ -6,14 +6,23 @@ from subprocess import PIPE, CalledProcessError, Popen, check_output
 from typing import Any, Callable, Collection
 from uuid import UUID
 
+from bennch.plot.io.cache import Cache
 from bennch.plot.io.config.models import Config, SourceConfig, VarConfig
+from bennch.plot.io.tarball.models import ValueCacheKey
 from bennch.plot.models import UuidSet
 
 log = logging.getLogger(__name__)
 
+cache = Cache("ValueCache", "bennch-plot/values")
+
 
 def get_variable_value(uuid: UUID, var: VarConfig, source: SourceConfig, optional: bool = False) -> Any:
     """Extract a variable from the given simulation."""
+    key = ValueCacheKey(uuid=uuid, var=var)
+    try:
+        return cache.load(key)
+    except KeyError:
+        log.debug("cache miss.")
     log.debug("Getting variable from %s with %s from %s", uuid, var.parser, var.path)
     tar = f"tar --wildcards -zxOf {uuid}.tgz {var.path}"
     cmd = [
@@ -35,10 +44,12 @@ def get_variable_value(uuid: UUID, var: VarConfig, source: SourceConfig, optiona
         "list[float]": lambda s: [float(x) for x in s.split()],
     }
     try:
-        return casts[var.cast](value)
+        value = casts[var.cast](value)
     except ValueError:
         print(f"FAILED: UUID={uuid}, value={value!r}, cast={var.cast}")
         raise
+    cache.save(value, key)
+    return value
 
 
 def get_variables(uuids: UuidSet, var_names: list[str], config: Config, optional: Collection[str] = ()):
