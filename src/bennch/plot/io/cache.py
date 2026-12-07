@@ -176,13 +176,11 @@ class Cache:
             if filename.exists():
                 log.warning("overwriting existing entry in cache: %s", filename)
             with filename.open("w", encoding="utf8") as outfile:
-                # Align with UuidSet.key() to allow easy checking of file
-                # consistency!
-                outfile.write(self._serialize(obj))  # obj.model_dump_json())
+                outfile.write(self._serialize(obj))
         return handle
 
-    def load(self, key: BaseModel | str) -> UuidSet:
-        "Load a UuidSet from the cache."
+    def load(self, key: BaseModel | str) -> Any:
+        "Load a value from the cache."
         if isinstance(key, BaseModel):
             handle = cache_key(key)
         elif isinstance(key, str):
