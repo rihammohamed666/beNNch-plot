@@ -1,56 +1,46 @@
 # Remote systems setup
 
-beNNch-plot reads run data from a **datadump** that usually lives on a remote system.
-This page describes how to configure the SSH access to that system and how to tell beNNch-plot where the
-datadump is located.
+The main source of data is a joint definition of a *data-dump*. Any workflow producing benchmark runs can just drop uniquely named `<uuid>.tgz` files there and the group can use those runs as input for plots.
+This page describes how to configure the SSH access to that system and how to tell beNNch-plot where the datadump is located.
+
 See {doc}`/concepts` for the meaning of the terms used here.
 
-## SSH configuration
+### Configuring remote sources
 
-To configure a remote system, beNNch mostly relies on SSH's own configuration.
+Ask your group for the agreed-upon central data storage and configure `host` and `path` in your `config.yaml` accordingly.
 
-1. Make sure you have access to the remote system and you can establish an SSH connection.
-2. Add all parameters and options required to establish a connection to your `.ssh/config`.
-   If the file does not exist, just create it.
+  ```yaml
+  source:
+    host: mycluster
+    path: /some/path/to/bennch-datadump
+  ```
 
-   Add a section for each target system, such as
+For this to work, it is important that any configuration needed to `ssh` into the location is known to SSH without requiring to specify more parameters on the command-line. To avoid entering passwords and second-factors for every query it is advisable to setup a `ControlChannel`. This tells SSH to re-use an existing connection whenever new connections to the same host are created. Edit (or create) your `~/.ssh/config` and add a section with the host alias that you used above.
 
-   ```ini
-   Host jureca
-       Hostname jureca.fz-juelich.de
-       User yourname42
-       IdentityFile ~/.ssh/ed25519
-       IdentitiesOnly yes
-       ControlPath ~/.ssh/socket-%l-to-%r@%h:%p
-       ControlMaster auto
-   ```
-
-3. Finally, test your connection.
-   It should be possible to call `ssh` without any additional command line options:
-
-   ```shell
-   ssh jureca
-   ```
-
-If you need additional options, or a `JumpHost` setup, consult the SSH configuration manual by typing
-`man ssh_config` ([ssh_config(7)]).
-Add the required options to your `.ssh/config`.
-
-[ssh_config(7)]: https://www.man7.org/linux/man-pages/man5/ssh_config.5.html
-
-## Configure datadump access
-
-For `bennch-plot` to access the UUID data files, add the source location to your `config.yaml`:
-
-```yaml
-source:
-  host: hambach
-  path: /projects/bennch-data/bennch-datadump/
+```ini
+Host mycluster
+	Hostname cluster.inst.fz-juelich.de
+	User yourusername
+	ControlMaster auto
+	ControlPath ~/.ssh/socket-%l-to-%r@%h:%p
+	IdentityFile ~/.ssh/id_ec25519
+	IdentitiesOnly yes
 ```
 
-`host` is the SSH host, as defined in your `.ssh/config` (see above).
-`path` is the directory on that host that contains the run archives (`<uuid>.tgz` in this example).
-Make sure the remote datadump is accessible before you continue.
+Replace the value of `Hostname` and `User` with values from your setup. The other configurations and more possible options are listed in [`man ssh-config`]; adapt to your situation. Interesting options may be `ProxyJump` or `AddKeysToAgent confirm`.
 
-See {doc}`/concepts` for how `config.yaml` is found and written, and
-[Creating a plot](/user-guide/creating-a-plot.md#2-define-the-variables) for the variable definitions required for plotting.
+## Test your SSH setup
+
+Test your setup by manually establishing a connection:
+1. ```shell=
+   ssh mycluster
+   ```
+   SSH will ask for your credentials, you may need other authentication factors, but no extra command-line options must be necessary.
+2. When this works, keep the window open and open another terminal window. In the second terminal `ssh mycluster` should connect without further interaction.
+
+[`man ssh-config`]: https://www.man7.org/linux/man-pages/man5/ssh_config.5.html
+
+
+## Where to go from here
+
+[Create a plot](/user-guide/creating-a-plot.md) by defining required variables and calling a plot method of your choice.
