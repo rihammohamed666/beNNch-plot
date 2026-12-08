@@ -24,7 +24,7 @@ def get_variable_value(uuid: UUID, var: VarConfig, source: SourceConfig, optiona
     except KeyError:
         log.debug("cache miss.")
     log.debug("Getting variable from %s with %s from %s", uuid, var.parser, var.path)
-    tar = f"tar --wildcards -zxOf {uuid}.tgz {var.path}"
+    tar = f"tar --wildcards -zxOf {uuid}.tgz '{var.path}'"
     cmd = [
         which("ssh") or "/usr/bin/ssh",
         source.host,
