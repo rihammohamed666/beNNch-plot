@@ -8,6 +8,19 @@ from matplotlib import gridspec
 
 log = logging.getLogger(__name__)
 
+COLORS = {
+    "network_construction": "#99DDFF",
+    "state_propagation": "#FFAABB",
+}
+PHASE_COLORS = {
+    "phase_update": "#99DDFF",
+    "phase_collocate": "#44BB99",
+    "phase_communicate": "#BBCC33",
+    "phase_deliver": "#EEDD88",
+    "phase_omp_sync": "#EE8866",
+    "phase_mpi_sync": "#FFAABB",
+}
+
 
 class BaseScalingPlot:
     """Shared scaling plot logic."""
@@ -17,6 +30,13 @@ class BaseScalingPlot:
     x_label = ""
     x_short = ""  # used in the reference-line legend
     required_variables: list[str] = []
+
+    def __init__(self, x_scale: str, y_scale: str):
+        for name, value in (("x_scale", x_scale), ("y_scale", y_scale)):
+            if value not in ("log", "linear"):
+                raise ValueError(f"{name} must be 'log' or 'linear', got {value!r}")
+        self.x_scale = x_scale
+        self.y_scale = y_scale
 
     # detailed timers.
     detailed_timer_variables = [
@@ -85,6 +105,23 @@ class BaseScalingPlot:
 
         return data
 
+    def apply_y_scale(self, ax):
+        """Set the y-axis to log or linear; linear axes start at zero."""
+        ax.set_yscale(self.y_scale)
+        if self.y_scale == "linear":
+            ax.set_ylim(bottom=0)
+
+    def apply_x_scale(self, ax, x):
+        """Log (base 2) or linear x-axis, one integer tick per data point."""
+        if self.x_scale == "log":
+            ax.set_xscale("log", base=2)
+        else:
+            ax.set_xscale("linear")
+        ax.set_xticks(x)
+        ax.set_xticklabels([str(int(v)) for v in x])
+        ax.minorticks_off()
+        ax.margins(x=0)
+
     def plot_runtime(self, ax, data):
         """Plot network construction and simulation time."""
         log.info("plot runtime...")
@@ -96,15 +133,17 @@ class BaseScalingPlot:
             threads,
             0,
             construction,
+            color=COLORS["network_construction"],
             label="Network construction",
         )
         ax.fill_between(
             threads,
             construction,
             [c + s for c, s in zip(construction, simulation)],
+            color=COLORS["state_propagation"],
             label="State propagation",
         )
-        ax.set_yscale("log")
+        self.apply_y_scale(ax)
         ax.legend()
 
     def plot_runtime_breakdown(self, ax, data):
@@ -133,7 +172,7 @@ class BaseScalingPlot:
             sim_factors,
             marker="x",
             label="State propagation",
-            color="black",
+            color=COLORS["state_propagation"],
             linewidth=0,
         )
         ax.axhline(
@@ -166,7 +205,7 @@ class BaseScalingPlot:
                 label=rf"{self.x_short}$^{{-1}}$",
             )
 
-        ax.set_yscale("log")
+        self.apply_y_scale(ax)
         ax.legend(loc="upper right")
 
     def plot_fractions(self, ax, data):
@@ -191,6 +230,7 @@ class BaseScalingPlot:
                 threads,
                 fill_height,
                 upper_height,
+                color=PHASE_COLORS[variable],
                 label=variable,
             )
 
@@ -241,9 +281,7 @@ class BaseScalingPlot:
             ax3.set_xlabel(self.x_label)
 
         for ax in axes:
-            ax.set_xscale("log", base=2)
-            ax.set_xticks(threads)
-            ax.margins(x=0)
+            self.apply_x_scale(ax, threads)
         fig.text(
             0.99,
             0.5,
