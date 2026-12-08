@@ -20,7 +20,10 @@ def get_variable_value(uuid: UUID, var: VarConfig, source: SourceConfig, optiona
     """Extract a variable from the given simulation."""
     key = ValueCacheKey(uuid=uuid, var=var)
     try:
-        return cache.load(key)
+        value = cache.load(key)
+        if value is None and optional is False:
+            raise ValueError("Cached value is None.")
+        return value
     except KeyError:
         log.debug("cache miss.")
     log.debug("Getting variable from %s with %s from %s", uuid, var.parser, var.path)

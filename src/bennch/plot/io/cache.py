@@ -146,18 +146,18 @@ class Cache:
 
     def save(self, obj: type[BaseModel] | Any, key: BaseModel | str, overwrite: bool = False) -> str:
         """
-        Add given set to the storage.
+        Add given object to the storage.
 
         Parameters
         ----------
         overwrite: bool
-            re-write the given set-file into the cache. This can help when
+            re-write the given entry into the cache. This can help when
             on-disk format of cache-files changes, or file syntax became
             corrupted.
 
         Returns
         -------
-        str: handle of stored set.
+        str: handle of stored entry.
         """
         if isinstance(key, BaseModel):
             handle = cache_key(key)
@@ -174,15 +174,13 @@ class Cache:
             log.info("key already in storage.")
         else:
             if filename.exists():
-                log.warning("overwriting existing set in cache: %s", filename)
+                log.warning("overwriting existing entry in cache: %s", filename)
             with filename.open("w", encoding="utf8") as outfile:
-                # Align with UuidSet.key() to allow easy checking of file
-                # consistency!
-                outfile.write(self._serialize(obj))  # obj.model_dump_json())
+                outfile.write(self._serialize(obj))
         return handle
 
-    def load(self, key: BaseModel | str) -> UuidSet:
-        "Load a UuidSet from the cache."
+    def load(self, key: BaseModel | str) -> Any:
+        "Load a value from the cache."
         if isinstance(key, BaseModel):
             handle = cache_key(key)
         elif isinstance(key, str):
@@ -192,7 +190,7 @@ class Cache:
                 f"Cannot load item in cache: invalid key type {type(key)}! Must be str or type[BaseModel]."
             )
         filename = self._path_to(handle)
-        log.debug("loading set from %s", filename)
+        log.debug("loading %s from %s", self._name, filename)
         try:
             with filename.open("r", encoding="utf8") as infile:
                 return self._validate(infile.read())  # UuidSet.model_validate(yaml.load(infile))
@@ -200,17 +198,17 @@ class Cache:
             raise KeyError("No cached entry found for given key.") from exc
 
     def __contains__(self, handle: str) -> bool:
-        "Check if the given handle points to a known set."
+        "Check if the given handle points to a known entry."
         return self._path_to(handle).exists()
 
     def near_match(self, handle: str) -> list[str]:
         """
-        Return possible sets similar to the given handle.
+        Return possible handles similar to the given handle.
 
         This method may be used to implement tab-completion, or selection of
-        approximate set names.
+        approximate handle names.
         """
-        log.debug("Searching for sets with pattern %s", repr(handle))
+        log.debug("Searching for enries with pattern %s", repr(handle))
         path = Path(str(self._path_to(handle).with_suffix("")) + "*")
         log.debug("  search pattern %s", repr(path))
         log.debug("  searching %s", path.parent)
@@ -220,7 +218,7 @@ class Cache:
     def _path_to(self, handle: str) -> Path:
         "Return the correctly mapped path for the given handle."
         # For now hashes are just stored flat in a path, but this will change
-        # as soon as the number of known sets increases and directories are
+        # as soon as the number of known entries increases and directories are
         # split up. Probably will also need some bad-char cleaning for
         # arbitrary handle strings.
 
