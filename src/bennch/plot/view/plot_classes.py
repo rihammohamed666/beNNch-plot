@@ -1,11 +1,11 @@
 """Plot classes."""
 
-import json
 import logging
-from typing import Any
 
 import matplotlib.pyplot as plt
 from matplotlib import gridspec
+
+from bennch.plot.models import PlotMetadata, UuidSet
 
 log = logging.getLogger(__name__)
 
@@ -238,7 +238,8 @@ class BaseScalingPlot:
     def plot(self, data, set_id):
         """Execute the plot using other functions."""
         log.info("Plot %s...", type(self).__name__)
-        uuids = list(data)
+        uuids = UuidSet(frozenset(data))
+        assert set_id == uuids.key
         data = self.aggregate(data)
         detailed_timers = self.has_detailed_timers(data)
         data = self.compute_derived_quantities(data, detailed_timers)
@@ -288,11 +289,10 @@ class BaseScalingPlot:
             ha="right",
             fontsize=8,
         )
-        meta: dict[str, Any] = {"version": "1.0"}
-        meta["setid"] = str(set_id)
-        meta["uuids"] = sorted(str(uuid) for uuid in uuids)
-        meta["plot"] = self.__class__.name
-        fig.savefig(f"{self.name}.png", dpi=300, bbox_inches="tight", metadata={"bennch-meta": json.dumps(meta)})
+        meta = PlotMetadata(  # type: ignore[call-arg]
+            plot=self.__class__.name, setid=uuids.key, uuids=uuids, data=data, xlabel=self.x_label
+        )
+        fig.savefig(f"{self.name}.png", dpi=300, bbox_inches="tight", metadata={"bennch-meta": meta.model_dump_json()})
         return fig
 
 

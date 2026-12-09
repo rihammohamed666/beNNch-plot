@@ -163,6 +163,73 @@ it does not establish that the runs constitute a scientifically controlled stron
 Select comparable runs appropriate to the intended analysis.
 :::
 
+:::{note} Figure metadata
+Bennch-plot writes various fields of metadata into the stored images. Using ImageMagick's `identify` command one can extract the metadata and directly parse the json:
+
+```shell
+identify -format '%[bennch-meta]' node_scaling_plot.png  | jq
+```
+The output may look like this:
+```
+{
+  "version": "1.0",
+  "plot": "node_scaling_plot",
+  "setid": "b9ac0a0c34a21a32fd966127458a6940",
+  "uuids": [
+    "0ff29956-a9fd-410d-a992-b08894b12075",
+    "1db711d9-bcc5-4374-87e6-d8f9dc133464",
+    "38caec0b-c2b3-4937-86b5-82e8eeb94c25",
+    "426c20a9-f8b4-4ac3-b1cf-6c363dbbda9d",
+    "427e0172-b686-49f6-b003-0c915242f119",
+    "445d5676-3644-4814-98dd-c49dbbba957f",
+    "53501d33-7461-4406-89d5-bdf93b39f000",
+    "55f9e685-f871-4f2d-bbaf-e9f17de6ea38",
+    "85b5d2e4-8235-4fe8-a745-444fe56d6bcd",
+    "9d95d083-2ce9-45ad-9cb5-3dd6c25ac888",
+    "9fd06cbe-ee06-49e8-90fb-f3d6ed5b381c",
+    "a1ff0ebc-e930-4fad-b3c1-e0cb8fd7e1cd",
+    "b609ba8f-a781-423e-825b-51fc42749f75",
+    "be02d1d5-d46d-47f0-9df5-7b64a8477835",
+    "c983f206-3acf-4569-974e-f327a5d2278a",
+    "cd09ded0-3190-44b5-8f95-97104ca06c55",
+    "e5c84b62-024e-4f08-b478-2eadc3d3ed68",
+    "ff528182-0152-449c-abb2-30b28bcf8f61"
+  ],
+  …
+}
+```
+
+This allows to extract and reformat data directly from the plot:
+```
+identify -format '%[bennch-meta]' node_scaling_plot.png  | jq '[.data | to_entries[] | [(.key | tonumber), .value.time_simulate]]'
+[
+  [
+    64,
+    30.67702101
+  ],
+  [
+    8,
+    10.225132496333332
+  ],
+  [
+    4,
+    8.817951022666668
+  ],
+  [
+    32,
+    18.237648892
+  ],
+  [
+    12,
+    11.366220046333334
+  ],
+  [
+    24,
+    15.707878764
+  ]
+]
+```
+:::
 ### Reading the figure
 
 beNNch-plot averages repeated runs with the same number of threads and saves the figure in the current directory.
