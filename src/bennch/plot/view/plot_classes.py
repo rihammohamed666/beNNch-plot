@@ -2,6 +2,7 @@
 
 import json
 import logging
+from typing import Any
 
 import matplotlib.pyplot as plt
 from matplotlib import gridspec
@@ -47,10 +48,6 @@ class BaseScalingPlot:
         "time_omp_synchronization_simulation",
         "time_mpi_synchronization",
     ]
-
-    def provenance_metadata(self, set_id, uuids):
-        """PNG metadata linking the figure to the set and runs."""
-        return {str(set_id): json.dumps(sorted(str(uuid) for uuid in uuids))}
 
     def has_detailed_timers(self, data):
         """Return True if every thread count has all detailed timer values."""
@@ -291,12 +288,11 @@ class BaseScalingPlot:
             ha="right",
             fontsize=8,
         )
-        fig.savefig(
-            f"{self.name}.png",
-            dpi=300,
-            bbox_inches="tight",
-            metadata=self.provenance_metadata(set_id, uuids),
-        )
+        meta: dict[str, Any] = {"version": "1.0"}
+        meta["setid"] = str(set_id)
+        meta["uuids"] = sorted(str(uuid) for uuid in uuids)
+        meta["plot"] = self.__class__.name
+        fig.savefig(f"{self.name}.png", dpi=300, bbox_inches="tight", metadata={"bennch-meta": json.dumps(meta)})
         return fig
 
 
