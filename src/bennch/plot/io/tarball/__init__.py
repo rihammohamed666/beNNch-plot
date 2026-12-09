@@ -6,6 +6,8 @@ from subprocess import PIPE, CalledProcessError, Popen, check_output
 from typing import Any, Callable, Collection
 from uuid import UUID
 
+from rich.progress import Progress  # not sure this should be here...
+
 from bennch.plot.io.cache import Cache
 from bennch.plot.io.config.models import Config, SourceConfig, VarConfig
 from bennch.plot.io.tarball.models import ValueCacheKey
@@ -61,20 +63,26 @@ def get_variables(uuids: UuidSet, var_names: list[str], config: Config, optional
     """Get multiple variables from multiple uuids."""
     values = {}  # type: ignore[var-annotated]
 
-    for uuid in uuids:
-        log.info("Fetching variables for uuid %s…", uuid)
-        values[uuid] = {}
+    with Progress() as progress:
+        uuid_task = progress.add_task("UUID", total=len(uuids))
+        for uuid in uuids:
+            log.info("Fetching variables for uuid %s…", uuid)
+            values[uuid] = {}
 
-        for var_name in var_names:
-            log.info("  - %s…", var_name)
-            try:
-                values[uuid][var_name] = get_variable_value(
-                    uuid, config.vars[var_name], config.source, optional=var_name in optional
-                )
-            except ValueError:
-                log.error("FAILED: UUID=%s, variable=%s", uuid, var_name)
-                raise
-            log.info("  - %s…", var_name)
+            var_task = progress.add_task("  Variable", total=len(var_names))
+            for var_name in var_names:
+                log.info("  - %s…", var_name)
+                try:
+                    values[uuid][var_name] = get_variable_value(
+                        uuid, config.vars[var_name], config.source, optional=var_name in optional
+                    )
+                except ValueError:
+                    log.error("FAILED: UUID=%s, variable=%s", uuid, var_name)
+                    raise
+                log.info("  - %s…", var_name)
+                progress.advance(var_task)
+            progress.remove_task(var_task)
+            progress.advance(uuid_task)
 
     return values
 
