@@ -218,7 +218,7 @@ class CommentedUuidSet(BaseModel):
 
         This is not just syntactic sugar for a direct remove from self.uuids!
         When using direct access, the update will not be reflected in this
-        Uuidset object, as this instance cannot know the ly created frozen
+        Uuidset object, as this instance cannot know the newly created frozen
         UuidSet object.
 
         Raises
