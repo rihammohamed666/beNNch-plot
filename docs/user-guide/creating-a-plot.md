@@ -103,6 +103,26 @@ If any of them is unavailable for any run, the figure is generated without the d
 ### Defining and testing a new variable
 
 1. **Locate the file** inside a benchmark archive that contains the desired value.
+   For a given UUID locate the corresponding data file in the configured datadump.
+   Locate the file that contains the value for the new variable that should be extracted.
+   ```shell
+   tar -tzf <uuid>.tgz
+   ```
+
+   Since the contents of the data is defined by the model, some tarballs may
+   have files in different paths, or use slightly different names named with
+   additional suffix or prefix. The parser extractor allows wildcards in paths
+   that also span directories (see `tar --wildcards --wildcards-match-slash`)
+
+   For example: paths seen in different tarballs may be:
+   ```
+   000024_bench/work/data/logfile_0
+   000024_bench/work/logfile_0.dat
+   000024_bench/work/data/942d68ac-5c5a-40d5-af4c-870c7406f450/recordings/c572184734e062f2e12852c1e38c8edf_logfile_0
+   ```
+   Configure the parser extractor with path: `0*_bench/work/*logfile_0*` to
+   catch all of these.
+
 2. **Test the parser manually** on one run until it prints exactly the value to extract.
    For example, to extract a simulation timer (replace `<uuid>` with an actual run UUID):
 
@@ -112,9 +132,18 @@ If any of them is unavailable for any run, the figure is generated without the d
    ```
 
 3. **Add the variable definition** under `vars` in `config.yaml`, using the tested `path`, `parser` and an
-   appropriate `cast`.
+   appropriate `cast`. For example
+
+   ```yaml
+   vars:
+     time_simulate:
+       path: '0*_bench/work/*logfile_0*'
+       parser: grep '^time_simulate_cpu ' | cut -f2 -d' '"
+       cast: float
+   ```
 4. **Verify the extraction through beNNch-plot**:
 
+   For example:
    ```shell
    bennch-plot get variable <uuid> time_simulate
    ```
