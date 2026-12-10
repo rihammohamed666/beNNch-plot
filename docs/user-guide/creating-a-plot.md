@@ -1,5 +1,6 @@
 # Creating a plot
 
+
 beNNch-plot retrieves values from benchmark runs stored in a datadump, extracts the variables needed for the analysis,
 and generates a plot from the current set of runs.
 Creating a scaling plot takes these steps:
@@ -7,7 +8,7 @@ Creating a scaling plot takes these steps:
 1. [Set up the configuration](#1-set-up-the-configuration): specify where the data lives.
 2. [Define the variables](#2-define-the-variables): specify how to extract the required values.
 3. [Build a set of runs](#3-build-a-set-of-runs): select the benchmark runs to analyze.
-4. [Create the plot](#4-create-the-plot).
+4. [Create the plot](#4-create-the-plot): detect the scaling dimension and generate the figure.
 
 For a first complete example, see the {doc}`/quickstart`.
 
@@ -20,8 +21,8 @@ The datadump `source:` section is described in {doc}`/remote-setup`.
 
 A ready-to-use `config.yaml` is provided in the `examples/doc-plots` directory of
 [this fork of the beNNch-plot repository](https://github.com/rihammohamed666/beNNch-plot).
-It already contains the variable definitions required for the thread scaling plot, including the detailed
-simulation phase timers.
+It already contains the variable definitions required to generate thread, task and node scaling plots,
+including the detailed simulation phase timers.
 When using this configuration, no additional variable definitions are needed and you can proceed directly to
 building a set of runs ({doc}`/user-guide/sets`).
 
@@ -87,21 +88,17 @@ Extractors implemented in Python are described in {doc}`/user-guide/extending`.
 
 ### Variables needed for scaling plots
 
-The thread scaling plot (`ThreadScalingPlot`) needs the following variables:
+The scaling plots need the following variables:
 
 | Purpose | Variables |
 | --- | --- |
-| Scaling dimension (x axis) | `local_num_threads` |
+| Detecting the scaling dimension | `local_num_threads`, `tasks_per_node`, `num_nodes` |
+| Task and node scaling layout | `threads_per_task` |
 | Runtime and real-time factor | `py_time_create`, `py_time_connect`, `time_simulate`, `model_time_sim` |
 | Simulation phase breakdown (optional) | `time_update`, `time_collocate_spike_data`, `time_communicate_spike_data`, `time_deliver_spike_data`, `time_omp_synchronization_simulation`, `time_mpi_synchronization` |
 
 The phase breakdown timers are optional.
 If any of them is unavailable for any run, the figure is generated without the detailed breakdown panel.
-
-:::{note} Planned: task and node scaling variables
-The plot classes `TaskScalingPlot` and `NodeScalingPlot` are currently only stubs and cannot be used to create plots.
-They are planned to need the variables `tasks_per_node`, `num_nodes` and `threads_per_task`.
-:::
 
 ### Defining and testing a new variable
 
@@ -133,19 +130,18 @@ Once the configuration and the current set are ready, run the plot command from 
 `config.yaml`:
 
 ```shell
-bennch-plot ThreadScalingPlot
+bennch-plot scaling-auto --xscale log --yscale linear
 ```
 
-The command fetches all variables required by the plot for every run in the current set and writes the figure
-`thread_scaling_plot.png` to the current directory.
+The arguments `--xscale` and `--yscale` set the scaling of the x axis and the y axis.
+Each accepts either `log` or `linear`.
+
+The command detects the scaling dimension, fetches all variables required by the plot for every run in the
+current set and writes the figure to the current directory.
 If something goes wrong, see {doc}`/user-guide/debugging`.
 
-:::{note} Planned: automatic scaling detection
-The command `bennch-plot scaling-auto` described here does not exist yet.
-Currently only the thread scaling plot is available, through `bennch-plot ThreadScalingPlot`.
-`TaskScalingPlot` and `NodeScalingPlot` exist only as stubs.
+### Automatic scaling detection
 
-The planned behavior is as follows.
 The command first retrieves `num_nodes`, `tasks_per_node` and `local_num_threads` for every run in the current set,
 checks which of these variables varies across the runs and selects the corresponding plot.
 
@@ -158,14 +154,14 @@ checks which of these variables varies across the runs and selects the correspon
 If more than one variable varies, the priority is nodes > tasks > threads, and a warning is issued.
 If none varies, the command stops because there is no scaling dimension in the selected runs.
 
-Automatic detection would only identify the varying resource dimension;
+Automatic detection identifies the varying resource dimension;
 it does not establish that the runs constitute a scientifically controlled strong- or weak-scaling experiment.
 Select comparable runs appropriate to the intended analysis.
-:::
 
 ### Reading the figure
 
-beNNch-plot averages repeated runs with the same number of threads and saves the figure in the current directory.
+After detecting the scaling dimension, beNNch-plot retrieves the remaining variables, averages repeated runs with
+the same layout and saves the figure in the current directory.
 The example figure is shown in the {doc}`/quickstart`.
 
 | Panel | What it shows |
