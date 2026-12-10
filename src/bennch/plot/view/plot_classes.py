@@ -1,10 +1,11 @@
 """Plot classes."""
 
-import json
 import logging
 
 import matplotlib.pyplot as plt
 from matplotlib import gridspec
+
+from bennch.plot.models import PlotMetadata, UuidSet
 
 log = logging.getLogger(__name__)
 
@@ -47,10 +48,6 @@ class BaseScalingPlot:
         "time_omp_synchronization_simulation",
         "time_mpi_synchronization",
     ]
-
-    def provenance_metadata(self, set_id, uuids):
-        """PNG metadata linking the figure to the set and runs."""
-        return {str(set_id): json.dumps(sorted(str(uuid) for uuid in uuids))}
 
     def has_detailed_timers(self, data):
         """Return True if every thread count has all detailed timer values."""
@@ -241,7 +238,8 @@ class BaseScalingPlot:
     def plot(self, data, set_id):
         """Execute the plot using other functions."""
         log.info("Plot %s...", type(self).__name__)
-        uuids = list(data)
+        uuids = UuidSet(frozenset(data))
+        assert set_id == uuids.key
         data = self.aggregate(data)
         detailed_timers = self.has_detailed_timers(data)
         data = self.compute_derived_quantities(data, detailed_timers)
@@ -291,12 +289,10 @@ class BaseScalingPlot:
             ha="right",
             fontsize=8,
         )
-        fig.savefig(
-            f"{self.name}.png",
-            dpi=300,
-            bbox_inches="tight",
-            metadata=self.provenance_metadata(set_id, uuids),
+        meta = PlotMetadata(  # type: ignore[call-arg]
+            plot=self.__class__.name, setid=uuids.key, uuids=uuids, data=data, xlabel=self.x_label
         )
+        fig.savefig(f"{self.name}.png", dpi=300, bbox_inches="tight", metadata={"bennch-meta": meta.model_dump_json()})
         return fig
 
 
