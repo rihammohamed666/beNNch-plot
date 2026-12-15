@@ -1,9 +1,14 @@
-# Build the Sphinx documentation and upload the HTML as a workflow artifact.
+# Build the Sphinx documentation, upload the HTML as a workflow artifact and,
+# for pushes to and manual runs on doc-plots, publish it on GitHub Pages.
 #
 # PlantUML diagrams are rendered on the runner with a pinned PlantUML release
 # (Java + Graphviz); no diagram source is sent to an external server.
-# Sphinx warnings are reported but do not fail the build, except PlantUML
-# warnings: a diagram that cannot be rendered fails the job.
+# Sphinx warnings are reported but do not fail the build (see
+# SPHINX_FAIL_ON_WARNING), except PlantUML warnings: a diagram that cannot be
+# rendered fails the job.
+#
+# Repository owner, Pages URL and warning policy: see "Continuous integration"
+# in docs/developer/building-docs.md for what to change.
 name: Documentation
 
 on:
@@ -27,6 +32,12 @@ env:
   PLANTUML_SHA256: "e9bc9e6b2eb715e8c0c929f3dcb5fc1923be13f37599b09c293c66d354e88686"
   PYTHON_VERSION: "3.14"
   JAVA_VERSION: "21"
+  # "true" makes every Sphinx warning fail the build (and so block publishing).
+  SPHINX_FAIL_ON_WARNING: "false"
+  # Public URL of the published pages, used for canonical links (html_baseurl).
+  # Derived from the repository, so it follows a change of owner or name.
+  # Replace it with a fixed URL when a custom domain is configured.
+  DOCS_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
 
 jobs:
   build:
@@ -74,9 +85,13 @@ jobs:
       # Logs go to $RUNNER_TEMP/sphinx-logs, outside the HTML output, and are uploaded separately.
       - name: Build HTML
         run: |
+          set -o pipefail  # without it, tee hides a failing sphinx-build
           mkdir -p "$RUNNER_TEMP/sphinx-logs"
-          make -C docs html SPHINXOPTS="--warning-file $RUNNER_TEMP/sphinx-logs/warnings.log" 2>&1 \
-            | tee "$RUNNER_TEMP/sphinx-logs/build.log"
+          opts="--warning-file $RUNNER_TEMP/sphinx-logs/warnings.log"
+          if [ "$SPHINX_FAIL_ON_WARNING" = true ]; then
+            opts="$opts --fail-on-warning --keep-going"  # report all warnings, then fail
+          fi
+          make -C docs html SPHINXOPTS="$opts" 2>&1 | tee "$RUNNER_TEMP/sphinx-logs/build.log"
 
       - name: Check diagram rendering
         run: |
@@ -98,3 +113,29 @@ jobs:
           name: sphinx-logs
           path: ${{ runner.temp }}/sphinx-logs
           retention-days: 14
+
+      # Only runs on doc-plots publish (keep in sync with on.push.branches and the
+      # github-pages environment); pull request builds never deploy.
+      - name: Upload pages artifact
+        if: ${{ github.ref == 'refs/heads/doc-plots' && github.event_name != 'pull_request' }}
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs/_build/html
+
+  # Separate job, so only this job (which runs no project code) gets the Pages permissions.
+  deploy:
+    needs: build
+    if: ${{ github.ref == 'refs/heads/doc-plots' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write  # OIDC token that deploy-pages uses to verify the artifact's origin
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false  # never abort a deployment halfway
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
