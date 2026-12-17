@@ -76,3 +76,5 @@ plantuml_output_format = "svg_img"
 
 html_theme = "sphinx_rtd_theme"
 html_title = f"{project} {release}"
+# Canonical URL of the published pages; set by the CI workflow (DOCS_BASE_URL), empty for local builds.
+html_baseurl = os.environ.get("DOCS_BASE_URL", "")
